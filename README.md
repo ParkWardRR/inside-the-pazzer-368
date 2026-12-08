@@ -33,6 +33,10 @@ case**.
 - 🔌 **It's a surprisingly capable little computer** — 320 MHz dual-core, 8 MB
   SDRAM, 16 MB flash, Wi-Fi + Bluetooth, and a **microphone** with a cloud voice
   assistant. Not the dumb offline reader it looks like.
+- 🗂️ **We pulled every firmware the vendor ever shipped** — the update bucket is
+  publicly *listable*, so we grabbed and diffed all 12 builds. It's **one SKU in a
+  whole white-label e-reader family**, and the cloud weaknesses have been there,
+  unfixed, the entire time. ([firmware history →](FIRMWARE-HISTORY.md))
 - 🔒 **Its cloud stack is weak** — plaintext, a shared secret baked into every unit,
   no real TLS. If you just want to read books, keep it offline. ([details →](SECURITY.md))
 
@@ -99,6 +103,23 @@ The application is built on **JieLi's `wifi_sdk`**, **LVGL** for the interface,
 The 528×792 screensavers in the stock image are the same resolution as the Xteink
 X3's panel — confirming a **shared panel supplier** while the mainboards differ
 entirely.
+
+### 4. Every version, and the whole product family
+
+Because the update bucket is publicly **listable** (not just downloadable), we
+pulled **all 12 firmware builds** the vendor ever shipped for this device and diffed
+them. Highlights:
+
+- 8 distinct code bases + 4 pure relabels; **nothing newer than what ships today**.
+- "Version" labels aren't unique — the vendor re-uploads identical code under a
+  *lower* label hours later (so "V114" is really V113 with one digit flipped).
+- The Pazzer is **one SKU in a broad white-label e-reader family** — the same bucket
+  ships firmware for `PKS3`, `PKX1_AIR`, `PKV3`, `PKS1*` and more, all on the same
+  AC791N platform.
+- The cloud surface and the security weaknesses are **byte-identical across the
+  entire history** — nothing was ever fixed.
+
+Full breakdown: **[FIRMWARE-HISTORY.md](FIRMWARE-HISTORY.md)**.
 
 ---
 

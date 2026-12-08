@@ -76,6 +76,23 @@ There are two independent update paths with very different guarantees:
   backstop this. **This is the most serious integrity gap**: the vendor update
   channel can be used to push a spoofed image.
 
+### 4.1 The firmware distribution bucket is world-readable **and listable** — **MEDIUM**
+
+The Alibaba Cloud (OSS) bucket the OTA download URL points at permits **anonymous
+listing**, not just download. Enumerated 2026-12-08: **~122 objects, ~1.1 GB**,
+spanning roughly eleven product lines and dating back to Feb 2026. No credential,
+signed URL, or expiry is involved. Beyond the firmware images themselves, this
+discloses the vendor's **entire product catalogue and release cadence** (every
+build, with upload timestamps — see [FIRMWARE-HISTORY.md](FIRMWARE-HISTORY.md)) and
+hands anyone **a complete offline corpus to diff for vulnerabilities** and a menu of
+older builds to **downgrade** a device onto.
+
+Severity is MEDIUM on its own — firmware is not a secret and nothing here is a
+credential — but it **compounds findings 1 and 4**: a plaintext impersonable broker,
+an attacker-chosen checksum, and no boot-time signature, now with a known-good
+vendor image and its exact checksum handed over for free. (User content — books,
+recordings, photos — was deliberately **not** enumerated.)
+
 ### 5. No real TLS trust anchor — **MEDIUM**
 
 The only certificates baked into the firmware are a well-known TLS library's
@@ -127,10 +144,16 @@ time source.)
 |---|---|---|
 | 1 | Plaintext, shared-secret, impersonable cloud channel | **HIGH** |
 | 4 | Vendor OTA gated by server-supplied MD5; no boot-gate signature | **HIGH** |
+| 4.1 | Firmware bucket world-readable *and* listable | MEDIUM |
 | 5 | No real TLS trust anchor (test certs only) | MEDIUM |
 | 4a | Signed voice-platform OTA uses deprecated RSA-1024 | MEDIUM |
 | 6 | Leftover debug endpoint in production | LOW |
 | 3 | Voice data crosses the plaintext link when used | LOW–MEDIUM |
+
+> **Confirmed never fixed.** Findings 1, 4, and 5 were re-checked against **all 12
+> published firmware builds** (Oct–Nov 2026) — the cloud hosts, message topics, and
+> absence of any signature/lock are byte-identical across the entire history. None of
+> these was ever remediated. See [FIRMWARE-HISTORY.md](FIRMWARE-HISTORY.md).
 
 ## Responsible-disclosure note
 
