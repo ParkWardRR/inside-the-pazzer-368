@@ -1,90 +1,150 @@
-# Pazzer 3.68″ e-reader — public notes & security disclosure
+# Pazzer 3.68″ e-reader — what's actually inside
 
-Independent research on the **Pazzer 3.68″ pocket e-ink reader**
-(Amazon [B0HMWMX2G1](https://www.amazon.com/Pazzer-Reader-Paper-feel-Glare-Free-Extended/dp/B0HMWMX2G1)).
-This repo holds the **publicly shareable** findings: what the device actually is,
-and a **responsible security disclosure** of its cloud/update stack.
+A **$70 pocket e-ink reader** sold on Amazon as the
+[Pazzer 3.68″](https://www.amazon.com/Pazzer-Reader-Paper-feel-Glare-Free-Extended/dp/B0HMWMX2G1)
+— 259 PPI, Wi-Fi, "snaps to the back of your phone." It looks exactly like the
+popular **Xteink X3**, so everyone assumes it's a rebrand.
+
+**It isn't.** This repo is the teardown-by-software: what the chip really is, how
+we proved it, and how we pulled its firmware **over the air without opening the
+case**.
 
 ![SoC](https://img.shields.io/badge/SoC-JieLi%20AC791N%20(WL82)-1f6feb)
 ![core](https://img.shields.io/badge/core-pi32v2-1f6feb)
-![panel](https://img.shields.io/badge/panel-528×792%20e--paper-555)
-![disclosure](https://img.shields.io/badge/security-disclosure-orange)
+![flash](https://img.shields.io/badge/flash-16%20MB-555)
+![panel](https://img.shields.io/badge/panel-528×792%20UC8179-555)
+![firmware](https://img.shields.io/badge/firmware-pulled%20OTA%20%26%20unpacked-success)
 ![license](https://img.shields.io/badge/license-Blue%20Oak%201.0.0-blue)
 
-> **Headline:** the Pazzer 3.68 is **not** the Xteink X3 it resembles. It is a
-> **JieLi AC791N** (the X3 is an ESP32-C3). They share a panel, not a mainboard.
-> And its cloud link is **plaintext MQTT with a build-wide shared secret** — see
-> the disclosure below.
+---
+
+## The short version
+
+- 🕵️ **It's a JieLi AC791N, not an Xteink X3.** The X3 is an Espressif ESP32-C3.
+  The Pazzer is a JieLi part running a proprietary **pi32v2** core. They share a
+  *panel*, not a mainboard — which is the whole reason the rebrand looked plausible.
+- 📡 **We got the official firmware over the air** — no soldering, no flash dump,
+  no opening the device. Stood it up on a Wi-Fi access point we controlled, watched
+  it ask its cloud for an update **in plaintext**, and downloaded the image from the
+  URL it was handed.
+- 📦 **The firmware unpacks cleanly** into a standard JieLi container: the app, the
+  bootloader, the hardware config, the resources — revealing the whole software
+  stack (LVGL UI, Baidu voice assistant, a custom e-paper driver).
+- 🔌 **It's a surprisingly capable little computer** — 320 MHz dual-core, 8 MB
+  SDRAM, 16 MB flash, Wi-Fi + Bluetooth, and a **microphone** with a cloud voice
+  assistant. Not the dumb offline reader it looks like.
+- 🔒 **Its cloud stack is weak** — plaintext, a shared secret baked into every unit,
+  no real TLS. If you just want to read books, keep it offline. ([details →](SECURITY.md))
 
 ---
 
-## What's here
-
-| File | Contents |
-|---|---|
-| **[DEVICE-FACTS.md](DEVICE-FACTS.md)** | Hardware identification — SoC, panel, flash, radios. Useful if you own one. |
-| **[SECURITY.md](SECURITY.md)** | Responsible disclosure of the cloud control channel and update-integrity weaknesses. Scrubbed: no secret material or exploit specifics. |
-| **[LICENSE.md](LICENSE.md)** | Blue Oak Model License 1.0.0. |
-
-The detailed reverse-engineering, firmware-extraction tooling, panel-driver port,
-and custom-firmware work are kept in a separate, non-public working repo. This
-repo is intentionally limited to device identification and the security
-disclosure.
-
----
-
-## The one thing to know if you bought this device
-
-It identifies as a generic **"USB Composite Device"** from *Jieli Technology*, and
-its screen snaps to the back of a phone — but it is a **full Wi-Fi-connected IoT
-device** with a microphone and a voice assistant, not a dumb offline reader.
-
-**It talks to a Chinese cloud backend in cleartext.** When connected to Wi-Fi, it
-sends device and (if you use voice/translation) transcript data over an
-**unencrypted** channel to a vendor server, authenticated by a secret that is the
-**same in every unit**. See **[SECURITY.md](SECURITY.md)**.
-
-If you just want to read books: **keep it off the internet**, or firewall its
-cloud hosts (listed in the disclosure). It reads local EPUB/TXT fine offline.
-
----
-
-## Device facts (short version)
+## What it is
 
 | | |
 |---|---|
-| SoC | JieLi **AC791N** (family WL82), pi32v2 core, up to 320 MHz |
-| Flash / RAM | 16 MB SPI NOR / 8 MB SDRAM |
-| Display | 528 × 792 e-paper (UC8179-family controller) |
-| Radios | Wi-Fi b/g/n, Bluetooth / BLE; has a microphone |
-| USB id | `3654:5155` (Jieli Technology) |
-| Stock firmware | `PKP4-JL` v113, delivered over the air |
+| **SoC** | JieLi **AC791N** (family WL82) — dual-core **pi32v2** + FPU, up to **320 MHz** |
+| **Flash / RAM** | **16 MB** SPI NOR / **8 MB** SDRAM |
+| **Display** | **528 × 792** e-paper, **UC8179-family** controller over SPI |
+| **Radios** | Wi-Fi b/g/n, Bluetooth / BLE — plus a **microphone** + voice assistant |
+| **USB** | `3654:5155` (Jieli Technology) — Mass Storage + serial |
+| **Stock firmware** | `PKP4-JL` v113, delivered over the air |
 
-Full table and how each fact was established: **[DEVICE-FACTS.md](DEVICE-FACTS.md)**.
+Full spec and the three ways we confirmed the chip: **[DEVICE-FACTS.md](DEVICE-FACTS.md)**.
 
 ---
 
-## Disclosure status & contact
+## How we figured it out
 
-These findings concern **undocumented third-party vendor infrastructure**
-(`lmyiot.com` / the `kaiconn` protocol) reached by a shipping consumer product.
-They are published for **owner awareness and defensive action**. The disclosure is
-**redacted** — it describes the *class* and *severity* of each weakness and how to
-defend against it, but deliberately omits the literal secret, key material, and the
-step-by-step broker-impersonation needed to weaponize it.
+### 1. The identity: not an X3
 
-If you are the vendor (Pazzer / the ODM / the `lmyiot.com` operator) and want the
-unredacted technical detail to fix these issues, open an issue here to establish
-contact.
+Plugged into a computer, it enumerates as a generic *"USB Composite Device"* from
+**Jieli Technology** (USB vendor `0x3654`). That one ID settles it — an ESP32-C3
+(what the X3 uses) would appear as an Espressif device or through a known
+USB-UART bridge chip. It's none of those. Three independent checks agree: the USB
+vendor ID, the SCSI `INQUIRY` string (`WL82 / UDISK`), and the firmware's own
+embedded chip name (`AC791N`). → [DEVICE-FACTS.md](DEVICE-FACTS.md)
+
+### 2. Pulling the firmware without opening the device
+
+The reader updates itself over Wi-Fi, so we let it — through us:
+
+1. Ran a 2.4 GHz access point on a Raspberry Pi and gave the device real internet
+   through it.
+2. It connected and immediately started chatting to its cloud backend using
+   **MQTT with no encryption** — so every message was readable.
+3. The server pushed an "update available" message containing a plain
+   **download URL and a checksum**.
+4. We downloaded the image from that (unauthenticated) link. The checksum matched
+   the one the server sent. Done — the **official firmware, straight off the
+   vendor's own update channel.**
+
+The full method, the pitfalls, and why it worked is the most reusable thing here —
+it's a general recipe for any cheap IoT gadget that updates over Wi-Fi in the clear.
+
+### 3. What's inside the firmware
+
+The downloaded image is a standard **JieLi "new firmware" (JLFS) container**, and
+the open-source [`jl-misctools`](https://github.com/kagaimiq/jl-misctools) unpacker
+opens it right up. Inside:
+
+- **`app.bin`** — the ~10 MB application (the interesting part)
+- **`uboot.boot`** — the second-stage bootloader
+- **`isd_config.ini`** — the board's hardware config: clocks, SDRAM timings, I/O
+  voltages, and the debug-UART pin. This is where the 320 MHz / 8 MB SDRAM / PA09
+  @ 1 Mbaud facts come from.
+- resources — fonts, the boot sounds, screensavers
+
+The application is built on **JieLi's `wifi_sdk`**, **LVGL** for the interface,
+**Baidu DuerOS** for the voice assistant, and a custom **UC8179** e-paper driver.
+The 528×792 screensavers in the stock image are the same resolution as the Xteink
+X3's panel — confirming a **shared panel supplier** while the mainboards differ
+entirely.
+
+---
+
+## Security notes
+
+Along the way, the cloud stack turned out to be careless in ways worth knowing if
+you own one: a **plaintext** control channel authenticated by a **secret that's the
+same in every unit**, **no real TLS trust anchor**, and a vendor update path gated
+by a server-supplied checksum with **no signature**. No deliberate backdoor, and
+(after checking) no way for the cloud to secretly switch on the microphone — but
+everything it sends to the cloud is readable on the network.
+
+**If you just want to read books, keep it off untrusted Wi-Fi.** It reads local
+EPUB/TXT fine offline. Full write-up, severities, and a hosts-to-firewall list:
+**[SECURITY.md](SECURITY.md)**.
+
+---
+
+## Where the deep stuff is
+
+The detailed reverse-engineering — the `app.bin` disassembly, the recovered e-paper
+driver internals, the flash-access protocol, the tooling, and work toward running
+custom code on the device — is kept in a separate working repo and isn't published.
+This repo is the **device writeup and findings**: what it is, how we know, and
+what's inside.
+
+## Credits & prior art
+
+- [`kagaimiq/jielie`](https://github.com/kagaimiq/jielie) &
+  [`jl-uboot-tool`](https://github.com/kagaimiq/jl-uboot-tool) — JieLi chip,
+  firmware-format, and protocol reference
+- [`quarkslab/ghidra-jieli`](https://github.com/quarkslab/ghidra-jieli) — pi32v2
+  Ghidra processor module
+- [`jvitkauskas/pi32v2-llvm`](https://github.com/jvitkauskas/pi32v2-llvm) — pi32v2
+  toolchain with macOS builds
+- The **M-VAVE FM-1 / SMK-37** community
+  ([awesome-fm-1](https://github.com/cicloid/awesome-fm-1),
+  [FM-1-RE](https://github.com/AL-255/FM-1-RE)) — same AC791N silicon, different product
 
 ## License
 
-[Blue Oak Model License 1.0.0](LICENSE.md) — a modern, plain-language permissive
-license. Do what you like with these notes; there's no warranty.
+[Blue Oak Model License 1.0.0](LICENSE.md). No warranty.
 
 ## Disclaimer
 
-Independent research on a device the author owns, for interoperability, security
-awareness, and running the author's own software on their own hardware. No
-affiliation with Pazzer, Xteink, JieLi, or any named vendor. No firmware binaries
-are redistributed here.
+Independent research on a device the author owns, for interoperability and security
+awareness. No affiliation with Pazzer, Xteink, JieLi, or Baidu. No firmware binaries
+are redistributed here — the notes record how the vendor's own update channel serves
+them.
