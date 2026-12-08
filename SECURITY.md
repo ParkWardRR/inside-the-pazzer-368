@@ -42,6 +42,14 @@ valid device signature and impersonate the broker**.
 This is undocumented third-party infrastructure — no public documentation of the
 backend domain or its protocol exists.
 
+> [!NOTE]
+> **This is not one device's problem — it's the vendor's whole product line.** The
+> same shared secret and the same plaintext broker appear, byte-identical, in the
+> firmware for the vendor's **other readers built on a completely different chip**
+> (an ESP32-S3 line, newer than this one). One cloud credential covers the entire
+> fleet across two different hardware platforms, so compromising the secret from
+> any single model affects all of them.
+
 ### 2. Content/task channel is file-download, not remote code execution — context
 
 The device acts on server messages, but the task handler is **bounded to fetching
@@ -132,6 +140,7 @@ logger — published here so owners can block them):
 |---|---|
 | `screen.lmyiot.com` (port 1883, plaintext MQTT) | vendor cloud control channel (finding 1 & 4) |
 | `*.lmyiot.com` | vendor backend |
+| `*.kaiconn.com` (e.g. `ebook.task.kaiconn.com`) | vendor content/task backend |
 | `iot.baidu.com`, `*.baidu.com` | Baidu DuerOS voice backend |
 | `coolaf.com` | leftover debug endpoint (finding 6) |
 

@@ -78,10 +78,29 @@ on the same JieLi AC791N SoC/SDK family as the Pazzer. Other reader lines we saw
 | `PKS1_AIR-JL` | 6 | ~10.8 MB |
 | `PKS1-10x`, `PKS1_EN-106` (older gen) | 9 | 9.3–10.6 MB |
 
-Plus non-reader firmware in the same bucket — thermal printers, a few others — that
-don't concern this device. **93 of the 122 objects** carry the shared AC791N family
-tag. So the Pazzer is one SKU in a broad white-label e-reader catalogue, and the
-findings here very likely generalise across the family.
+**93 of the 122 objects** carry the shared AC791N family tag. So the Pazzer is one
+SKU in a broad white-label e-reader catalogue, and the findings here very likely
+generalise across the family.
+
+### …and a second family on a different chip
+
+The remaining ~20 objects aren't just "printers and odds and ends". Two of them
+are the vendor's **ESP32-S3 e-paper reader lines** — a different chip entirely
+from the Pazzer's JieLi part:
+
+| Product code | Builds | Chip | What it is |
+|---|---|---|---|
+| `M6-ESP` | 10 | ESP32-S3 | E-paper reader — **newer than the Pazzer** (latest build Dec 2026) |
+| `kairoglo` | 1 | ESP32-S3 | E-ink voice recorder |
+| `AIBOOK-S3` | 2 | ESP32-S3 | E-paper device |
+| `AI_PRT` / `PrintAI` | 5 | ESP32-S3 | Thermal printers |
+| `EMP003` | 2 | Nordic BLE | small BLE device (firmware-update packages) |
+
+The reason this matters for security: the **same cloud backend and the same
+baked-in shared secret** that this report found in the Pazzer's firmware are
+present, identical, in the ESP32-S3 readers too — see [SECURITY.md](SECURITY.md).
+So the weakness isn't one chip or one model; it spans the vendor's whole
+connected-device fleet across two different hardware platforms.
 
 ## A loose end: a version string hidden in a second USB identity
 
