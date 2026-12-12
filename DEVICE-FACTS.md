@@ -51,6 +51,24 @@ Three independent confirmations, strongest first:
 Clock, SDRAM timings, and I/O voltages come from the `isd_config.ini` embedded in
 the vendor firmware image.
 
+## A USB quirk, explained
+
+The Pazzer is notoriously **finicky to connect to a computer** — it often shows up
+as charge-only, or appears for a second and vanishes. It's tempting to blame a bad
+cable or a dead unit. It's neither.
+
+Watching the USB data lines while the reader sits idle, its firmware runs a precise,
+repeating **~3.65-second host-detection cycle** — it pulses the data lines in a fixed
+pattern (roughly 2 s / 1 s / 0.5 s phases) instead of presenting a normal, persistent
+USB connection, and otherwise falls back to charge-only. The timing is sub-millisecond
+repeatable, so it's deliberate firmware logic, not a brownout or a flaky contact. A
+factory reset doesn't change it.
+
+**Practical upshot:** a host only occasionally catches it mid-cycle at the right
+instant, which is why connecting is hit-or-miss. Keep retrying, or catch it during a
+firmware activity (it enumerates reliably during an over-the-air update or factory
+reset, when it *does* bring USB up properly).
+
 ## Software stack
 
 The stock firmware (`PKP4-JL` v113) is built on:
